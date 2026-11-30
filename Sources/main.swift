@@ -56,6 +56,9 @@ final class Manager: ObservableObject {
         UserDefaults.standard.register(defaults: ["managedApps": [String](), "helperDockVisible": true, "hideSystemApps": true])
         managed = Set(UserDefaults.standard.stringArray(forKey: "managedApps") ?? [])
         dockManaged = Set(UserDefaults.standard.stringArray(forKey: "dockHiddenApps") ?? [])
+        if dockManaged.remove(DockCompatibility.wechatID) != nil {
+            UserDefaults.standard.set(dockManaged.sorted(), forKey: "dockHiddenApps")
+        }
         saveRuntimeRules()
     }
     var shown: [AppRecord] {
@@ -148,6 +151,7 @@ final class Manager: ObservableObject {
         return false
     }
     func setDock(_ app: AppRecord, _ value: Bool) {
+        guard app.id != DockCompatibility.wechatID else { return }
         if app.id == helperID { setHelperDockVisible(!value); return }
         if app.id == tempoID { setTempoDock(app,value); return }
         if app.id == KugouRuntime.id { setKugouDock(app,value); return }
@@ -262,7 +266,7 @@ final class Manager: ObservableObject {
                 alert.addButton(withTitle:L("tempo.consentAllow"));alert.addButton(withTitle:L("zspace.consentCancel"))
                 guard alert.runModal() == .alertFirstButtonReturn else {self.busy.remove(id);return}
                 self.notice=L("kugou.restarting")
-                self.kugouRuntime.quit() {stopped in
+                self.kugouRuntime.quit(path: app.path) {stopped in
                     if stopped {start()} else {self.busy.remove(id);self.notice=L("error.quitTimeout")}
                 }
             } else {start()}
@@ -277,6 +281,7 @@ final class Manager: ObservableObject {
         return L("dock.helpRestart")
     }
     func dockStatus(_ app: AppRecord) -> String {
+        if app.id == DockCompatibility.wechatID { return L("wechat.dockUnsupported") }
         if app.id == helperID {return helperDockVisible ? L("dock.shown") : L("dock.hidden")}
         if let current = running(app.id) { return current.activationPolicy == .regular ? L("dock.shown") : L("dock.hidden") }
         if app.id == zspaceID { return L("dock.openToApply") }
@@ -511,9 +516,13 @@ struct Panel: View {
                                 .labelsHidden().toggleStyle(.switch).tint(.blue).controlSize(.regular).frame(width:120)
                                 .disabled(app.id == helperID || model.busy.contains(app.id))
                                 .help(app.id == helperID ? L("self.closeHelp") : L("close.help"))
-                            Toggle(L("accessibility.dock", [String(describing: app.displayName)]),isOn:Binding(get:{!model.dockEnabled(app)},set:{model.setDock(app,!$0)}))
-                                .labelsHidden().toggleStyle(.switch).tint(.blue).controlSize(.regular).frame(width:120)
-                                .disabled(model.compatibilityBusy || model.compatibility.busy || model.busy.contains(app.id) || (app.id != zspaceID && app.id != helperID && app.id != tempoID && app.id != KugouRuntime.id && model.compatibility.reason(app.path) != nil)).help(model.dockHelp(app))
+                            if app.id == DockCompatibility.wechatID {
+                                Color.clear.frame(width:120, height:1).accessibilityHidden(true)
+                            } else {
+                                Toggle(L("accessibility.dock", [String(describing: app.displayName)]),isOn:Binding(get:{!model.dockEnabled(app)},set:{model.setDock(app,!$0)}))
+                                    .labelsHidden().toggleStyle(.switch).tint(.blue).controlSize(.regular).frame(width:120)
+                                    .disabled(model.compatibilityBusy || model.compatibility.busy || model.busy.contains(app.id) || (app.id != zspaceID && app.id != helperID && app.id != tempoID && app.id != KugouRuntime.id && model.compatibility.reason(app.path) != nil)).help(model.dockHelp(app))
+                            }
                         }.padding(.horizontal,26).padding(.vertical,12)
                         Divider().padding(.horizontal,26)
                     }
@@ -586,7 +595,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(withTitle:L("menu.open"),action:#selector(showPanel),keyEquivalent:"")
         menu.addItem(withTitle:L("menu.settings"),action:#selector(showSettings),keyEquivalent:",")
         menu.addItem(.separator())
-        for app in manager.apps.filter({manager.configured.contains($0.id)}) {
+        for app in manager.apps.filter({ $0.id != DockCompatibility.wechatID && manager.configured.contains($0.id) }) {
             let item=NSMenuItem(title:L("menu.openApp", [String(describing: app.displayName)]),action:#selector(openManaged(_:)),keyEquivalent:"");item.representedObject=app.id;menu.addItem(item)
         }
         menu.addItem(.separator()); menu.addItem(withTitle:L("menu.quit"),action:#selector(stop),keyEquivalent:"")

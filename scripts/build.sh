@@ -14,13 +14,18 @@ for arch in arm64 x86_64; do
     -o "build/DockHush-$arch" -framework SwiftUI -F tools/sparkle/vendor -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks -framework AppKit -framework ApplicationServices
 done
 for arch in arm64 x86_64; do
-  xcrun clang++ -dynamiclib -arch "$arch" -mmacosx-version-min=13.0 -fobjc-arc -std=c++17 -F tools/sparkle/vendor -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks -framework AppKit \
+  xcrun clang++ -dynamiclib -arch "$arch" -mmacosx-version-min=13.0 -fobjc-arc -std=c++17 -framework AppKit \
     Resources/tempo-dock-plugin.mm -o "build/TempoDockPlugin-$arch.dylib"
 done
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create build/DockHush-arm64 build/DockHush-x86_64 -output "$APP/Contents/MacOS/DockHush"
 cp -R Resources/. "$APP/Contents/Resources/"
 lipo -create build/TempoDockPlugin-arm64.dylib build/TempoDockPlugin-x86_64.dylib -output "$APP/Contents/Resources/TempoDockPlugin.dylib"
+# This plugin runs inside TempoHub, which does not bundle our updater.
+if [[ "$(otool -arch all -L "$APP/Contents/Resources/TempoDockPlugin.dylib")" == *Sparkle.framework* ]]; then
+  echo "TempoHub adapter unexpectedly depends on Sparkle" >&2
+  exit 1
+fi
 codesign --force --sign "$SIGN_IDENTITY" "$APP/Contents/Resources/TempoDockPlugin.dylib"
 cp build/DockHush.icns "$APP/Contents/Resources/PolishedHelper.icns"
 cp build/StatusMoon.png "$APP/Contents/Resources/StatusMoon.png"

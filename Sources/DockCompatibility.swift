@@ -3,6 +3,8 @@ import CryptoKit
 
 // Only Info.plist is changed. Vendor executables, signatures and entitlements stay intact.
 final class DockCompatibility {
+    static let wechatID = "com.tencent.xinWeChat"
+
     struct Record: Codable {
         var id: String
         var path: String
@@ -46,6 +48,7 @@ final class DockCompatibility {
            let id = info["CFBundleIdentifier"] as? String {
             if id == "com.edifier.connectHD" {return L("tempo.dockUnsupported")}
             if id == "com.kugou.mac.Music" {return L("kugou.dockUnsupported")}
+            if id == Self.wechatID {return L("wechat.dockUnsupported")}
         }
         let resolved = URL(fileURLWithPath:path).resolvingSymlinksInPath().path
         if resolved.hasPrefix("/System/") || resolved.hasPrefix("/Library/Apple/") {return L("error.protected")}
@@ -103,6 +106,7 @@ final class DockCompatibility {
         // TempoHub's vendor signature seals Info.plist. Never patch or replay it.
         guard id != "com.edifier.connectHD" else {completion(false,L("tempo.dockUnsupported"));return}
         guard id != "com.kugou.mac.Music" else {completion(false,L("kugou.dockUnsupported"));return}
+        guard id != Self.wechatID else {completion(false,L("wechat.dockUnsupported"));return}
         if let why = reason(path) {completion(false,why);return}
         if instances(id).contains(where:{$0.bundleURL?.resolvingSymlinksInPath() != URL(fileURLWithPath:path).resolvingSymlinksInPath()}) {
             completion(false,L("error.otherCopy"));return
@@ -169,6 +173,7 @@ final class DockCompatibility {
         }
         guard record.id != "com.edifier.connectHD" else {conflict(L("tempo.dockUnsupported"));return}
         guard record.id != "com.kugou.mac.Music" else {conflict(L("kugou.dockUnsupported"));return}
+        guard record.id != Self.wechatID else {conflict(L("wechat.dockUnsupported"));return}
         do {
             guard !instances(record.id).contains(where:{$0.bundleURL?.resolvingSymlinksInPath() != URL(fileURLWithPath:record.path).resolvingSymlinksInPath()}) else {conflict(L("error.pathChanged"));return}
             let current=try Data(contentsOf:plist(record.path))

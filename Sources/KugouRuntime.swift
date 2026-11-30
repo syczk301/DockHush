@@ -46,8 +46,10 @@ final class KugouRuntime {
             }
         }
     }
-    func quit(completion:@escaping(Bool)->Void) {
+    func quit(path: String, completion:@escaping(Bool)->Void) {
         let apps=NSRunningApplication.runningApplications(withBundleIdentifier:Self.id).filter{!$0.isTerminated}
+        let target = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+        guard apps.allSatisfy({ $0.bundleURL?.resolvingSymlinksInPath() == target }) else { completion(false); return }
         for app in apps {_ = app.terminate()}
         let deadline=Date().addingTimeInterval(45)
         func poll() {

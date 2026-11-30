@@ -57,3 +57,12 @@ for hidden in [true,false] {
     check(options==[key:true],"correct Launch Services type requested")
     check(!config.allowsRunningApplicationSubstitution && !config.activates,"launch cannot substitute another installed copy")
 }
+
+let wechatID = DockCompatibility.wechatID
+let wechatPlist = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": wechatID], format: .xml, options: 0)
+try wechatPlist.write(to: plist)
+check(service.reason(root.path) == L("wechat.dockUnsupported"), "WeChat is excluded from Dock control")
+var rejected = false
+service.apply(id: wechatID, path: root.path, hidden: true, progress: { _ in fatalError("Unexpected WeChat change") }) { ok, _ in rejected = !ok }
+check(rejected && !service.busy, "WeChat has no compatibility fallback")
+check(try Data(contentsOf: plist) == wechatPlist, "WeChat configuration remains intact")

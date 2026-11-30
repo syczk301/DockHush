@@ -626,5 +626,9 @@
   "kugou.restarting": {
     "en": "Waiting for Kugou to quit normally (up to 45 seconds)...",
     "zh-Hans": "正在等待酷狗正常退出（最多 45 秒）…"
+  },
+  "wechat.dockUnsupported": {
+    "en": "Dock icon control is unavailable for WeChat.",
+    "zh-Hans": "微信不支持 Dock 图标控制。"
   }
 }
