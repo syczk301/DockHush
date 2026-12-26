@@ -594,11 +594,19 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let menu = NSMenu()
         menu.addItem(withTitle:L("menu.open"),action:#selector(showPanel),keyEquivalent:"")
         menu.addItem(withTitle:L("menu.settings"),action:#selector(showSettings),keyEquivalent:",")
-        menu.addItem(.separator())
-        for app in manager.apps.filter({ $0.id != DockCompatibility.wechatID && manager.configured.contains($0.id) }) {
-            let item=NSMenuItem(title:L("menu.openApp", [String(describing: app.displayName)]),action:#selector(openManaged(_:)),keyEquivalent:"");item.representedObject=app.id;menu.addItem(item)
+        let hiddenApps = manager.apps.filter {
+            $0.id != helperID && $0.id != DockCompatibility.wechatID && manager.dockManaged.contains($0.id)
         }
-        menu.addItem(.separator()); menu.addItem(withTitle:L("menu.quit"),action:#selector(stop),keyEquivalent:"")
+        if !hiddenApps.isEmpty {
+            menu.addItem(.separator())
+            for app in hiddenApps {
+                let item = NSMenuItem(title: L("menu.openApp", [app.displayName]), action: #selector(openManaged(_:)), keyEquivalent: "")
+                item.representedObject = app.id
+                menu.addItem(item)
+            }
+        }
+        menu.addItem(.separator())
+        menu.addItem(withTitle:L("menu.quit"),action:#selector(stop),keyEquivalent:"")
         for item in menu.items {item.target=self};MainActor.assumeIsolated { menu.insertItem(AppUpdater.shared.menuItem(), at: 2) };statusItem.menu=menu
     }
     @objc func openManaged(_ sender: NSMenuItem) {if let id=sender.representedObject as? String,let app=manager.apps.first(where:{$0.id==id}) {manager.open(app)}}
